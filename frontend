@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARIA - AI Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        .main-content::-webkit-scrollbar { width: 8px; }
+        .main-content::-webkit-scrollbar-track { background: #f1f5f9; }
+        .main-content::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .main-content::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .main-content { -ms-overflow-style: none; scrollbar-width: none; }
+        section {
+            min-height: 100vh;
+            border-bottom: 1px solid #e5e7eb; /* border-gray-200 */
+        }
+        section:last-child {
+            border-bottom: none;
+        }
+        /* Typing indicator animation */
+        .typing-indicator span {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #94a3b8; /* gray-400 */
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1.0); }
+        }
+        /* Task fade-out animation */
+        @keyframes fadeOut {
+            from { opacity: 1; transform: scale(1); max-height: 100px; }
+            to { opacity: 0; transform: scale(0.95); max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; border-width: 0; }
+        }
+        .task-fade-out {
+            animation: fadeOut 0.3s ease-out forwards;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="bg-violet-100 text-gray-900">
+    <div class="relative flex h-screen">
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="absolute md:relative z-20 flex h-full flex-col w-64 bg-white border-r border-gray-200 p-4 shrink-0 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out">
+            <div class="flex items-center gap-3 mb-8">
+                 <div class="w-10 h-10 bg-violet-600 rounded-full flex items-center justify-center text-white font-bold text-lg shrink-0">A</div>
+                <h1 class="text-xl font-bold leading-normal">ARIA</h1>
+            </div>
+            <nav id="sidebar-nav" class="flex flex-col gap-2">
+                <a class="nav-link flex items-center gap-3 px-3 py-2 rounded-md" href="#home"><span class="material-symbols-outlined">home</span><p class="text-sm font-medium leading-normal">Home</p></a>
+                <a class="nav-link flex items-center gap-3 px-3 py-2 rounded-md" href="#calendar"><span class="material-symbols-outlined">calendar_month</span><p class="text-sm font-medium leading-normal">Calendar</p></a>
+                <a class="nav-link flex items-center gap-3 px-3 py-2 rounded-md" href="#email"><span class="material-symbols-outlined">email</span><p class="text-sm font-medium leading-normal">Email</p></a>
+                <a class="nav-link flex items-center gap-3 px-3 py-2 rounded-md" href="#chat"><span class="material-symbols-outlined">chat</span><p class="text-sm font-medium leading-normal">Chat</p></a>
+                <a class="nav-link flex items-center gap-3 px-3 py-2 rounded-md" href="#tasks"><span class="material-symbols-outlined">task_alt</span><p class="text-sm font-medium leading-normal">Tasks</p></a>
+                <a class="nav-link flex items-center gap-3 px-3 py-2 rounded-md" href="#notes"><span class="material-symbols-outlined">description</span><p class="text-sm font-medium leading-normal">Notes</p></a>
+                <a class="nav-link flex items-center gap-3 px-3 py-2 rounded-md" href="#settings"><span class="material-symbols-outlined">settings</span><p class="text-sm font-medium leading-normal">Settings</p></a>
+            </nav>
+        </aside>
+
+        <div id="overlay" class="fixed inset-0 bg-black bg-opacity-50 z-10 hidden md:hidden"></div>
+
+        <main class="flex-1 flex flex-col h-full p-4 md:p-6 min-w-0">
+             <div id="main-container" class="w-full h-full bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+                <div id="main-content" class="main-content flex-1 overflow-y-auto">
+                    
+                    <!-- HOME SECTION -->
+                    <section id="home" class="space-y-8 p-4 sm:p-6">
+                        <header class="flex items-center justify-between -ml-2">
+                            <div class="flex items-center gap-4">
+                                <button id="menu-toggle" class="md:hidden p-2 rounded-full hover:bg-gray-100 text-gray-500"><span class="material-symbols-outlined">menu</span></button>
+                                <h2 class="text-2xl font-bold text-gray-800">Home</h2>
+                            </div>
+                        </header>
+                        <div>
+                            <h3 class="text-2xl sm:text-3xl font-bold text-gray-800">Good Afternoon!</h3>
+                            <p id="current-date" class="text-gray-500">Monday, September 15</p>
+                        </div>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <a href="#calendar" class="quick-link bg-violet-50 text-violet-700 p-4 rounded-lg flex flex-col items-center justify-center text-center hover:bg-violet-100 transition"><span class="material-symbols-outlined mb-2">event</span><span class="text-sm font-medium">What's my day like?</span></a>
+                            <a href="#tasks" class="quick-link bg-green-50 text-green-700 p-4 rounded-lg flex flex-col items-center justify-center text-center hover:bg-green-100 transition"><span class="material-symbols-outlined mb-2">add_task</span><span class="text-sm font-medium">Create a new task</span></a>
+                            <a href="#email" class="quick-link bg-blue-50 text-blue-700 p-4 rounded-lg flex flex-col items-center justify-center text-center hover:bg-blue-100 transition"><span class="material-symbols-outlined mb-2">send</span><span class="text-sm font-medium">Send an email</span></a>
+                            <button id="fun-fact-btn" class="bg-yellow-50 text-yellow-700 p-4 rounded-lg flex flex-col items-center justify-center text-center hover:bg-yellow-100 transition"><span class="material-symbols-outlined mb-2">lightbulb</span><span class="text-sm font-medium">Tell me something new</span></button>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <a href="#calendar" class="widget-link lg:col-span-1 bg-gray-50 p-4 rounded-lg hover:bg-gray-100 transition"><h4 class="font-bold mb-4">Upcoming Events</h4><div class="space-y-3"><div class="flex items-center gap-3"><div class="bg-violet-100 text-violet-600 p-2 rounded-lg text-center"><p class="text-xs">1:00</p><p class="font-bold">PM</p></div><div><p class="font-medium">Client Presentation</p><p class="text-xs text-gray-500">Conference Room 4</p></div></div><div class="flex items-center gap-3"><div class="bg-gray-200 p-2 rounded-lg text-center"><p class="text-xs">3:00</p><p class="font-bold">PM</p></div><div><p class="font-medium">Project Review</p><p class="text-xs text-gray-500">Zoom Call</p></div></div></div></a>
+                            <a href="#tasks" class="widget-link lg:col-span-1 bg-gray-50 p-4 rounded-lg hover:bg-gray-100 transition"><h4 class="font-bold mb-4">Today's Tasks</h4><div class="space-y-3"><div class="flex items-center gap-3"><input type="checkbox" class="h-5 w-5 rounded border-gray-300 text-violet-600 focus:ring-violet-500"><p class="font-medium">Schedule meeting with Sarah</p></div><div class="flex items-center gap-3"><input type="checkbox" checked class="h-5 w-5 rounded border-gray-300 text-violet-600 focus:ring-violet-500"><p class="font-medium text-gray-400 line-through">Review project proposal</p></div><div class="flex items-center gap-3"><input type="checkbox" class="h-5 w-5 rounded border-gray-300 text-violet-600 focus:ring-violet-500"><p class="font-medium">Follow up with client</p></div></div></a>
+                            <a href="#email" class="widget-link lg:col-span-1 bg-gray-50 p-4 rounded-lg hover:bg-gray-100 transition"><h4 class="font-bold mb-4">Recent Emails</h4><div class="space-y-3"><div><p class="font-medium truncate">Project Update</p><p class="text-xs text-gray-500">From: David Lee</p></div><div><p class="font-medium truncate">Meeting Reminder</p><p class="text-xs text-gray-500">From: Sarah Johnson</p></div><div><p class="font-medium truncate">Invoice #1234</p><p class="text-xs text-gray-500">From: Accounts Payable</p></div></div></a>
+                        </div>
+                    </section>
+
+                    <!-- CALENDAR SECTION -->
+                    <section id="calendar" class="flex flex-col p-4 sm:p-6">
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="text-2xl font-bold text-gray-800">Calendar</h2>
+                            <div class="flex items-center border border-gray-200 rounded-md">
+                                <button id="prev-month" class="p-2 text-gray-500 hover:bg-gray-100 rounded-l-md"><span class="material-symbols-outlined text-xl">chevron_left</span></button>
+                                <p id="current-month-year" class="text-sm font-medium text-gray-700 px-3 whitespace-nowrap">September 2025</p>
+                                <button id="next-month" class="p-2 text-gray-500 hover:bg-gray-100 rounded-r-md"><span class="material-symbols-outlined text-xl">chevron_right</span></button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-7 text-center text-xs font-semibold text-gray-500 bg-gray-50 border-t border-b border-gray-200"><div class="py-2">SUN</div><div class="py-2">MON</div><div class="py-2">TUE</div><div class="py-2">WED</div><div class="py-2">THU</div><div class="py-2">FRI</div><div class="py-2">SAT</div></div>
+                        <div id="calendar-grid" class="grid grid-cols-7 flex-1"></div>
+                    </section>
+                    
+                    <!-- EMAIL SECTION -->
+                    <section id="email" class="flex flex-col p-4 sm:p-6">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">Email</h2>
+                        <div class="border-b border-gray-200"><div class="flex gap-6"><a class="flex items-center justify-center border-b-2 border-b-violet-600 text-violet-600 pb-2" href="#"><p class="text-sm font-semibold">Inbox</p></a><a class="flex items-center justify-center border-b-2 border-b-transparent text-gray-500 hover:text-gray-800 hover:border-b-gray-300 pb-2" href="#"><p class="text-sm font-semibold">Sent</p></a><a class="flex items-center justify-center border-b-2 border-b-transparent text-gray-500 hover:text-gray-800 hover:border-b-gray-300 pb-2" href="#"><p class="text-sm font-semibold">Drafts</p></a></div></div>
+                        <div class="flex-1 overflow-y-auto mt-4">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm"><thead><tr class="border-b border-gray-200"><th class="px-6 py-3 text-left font-semibold text-gray-600 w-1/4">From</th><th class="px-6 py-3 text-left font-semibold text-gray-600 w-1/2">Subject</th><th class="px-6 py-3 text-left font-semibold text-gray-600 w-1/4">Date</th></tr></thead><tbody><tr class="border-b border-gray-200 hover:bg-gray-50 cursor-pointer"><td class="px-6 py-4 whitespace-nowrap"><div class="font-medium text-gray-900">Sarah Johnson</div></td><td class="px-6 py-4"><div class="font-medium text-gray-900">Meeting Reminder</div><p class="text-gray-500 truncate">Hey, just a reminder about our meeting tomorrow...</p></td><td class="px-6 py-4 whitespace-nowrap text-gray-500">Sep 15, 2025</td></tr><tr class="border-b border-gray-200 hover:bg-gray-50 cursor-pointer"><td class="px-6 py-4 whitespace-nowrap"><div class="font-semibold text-violet-600">David Lee</div></td><td class="px-6 py-4"><div class="font-semibold text-gray-900">Project Update</div><p class="text-gray-500 truncate">Here's the latest update on the Q2 project...</p></td><td class="px-6 py-4 whitespace-nowrap text-gray-500 font-semibold">Sep 14, 2025</td></tr></tbody></table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- CHAT SECTION -->
+                    <section id="chat" class="flex flex-col p-4 sm:p-6">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">Chat</h2>
+                        <div id="chat-container" class="flex-1 overflow-y-auto p-4 space-y-6 bg-gray-50 rounded-lg">
+                            <div class="flex items-start gap-3"><div class="w-8 h-8 bg-violet-600 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0">A</div><div class="bg-gray-200 rounded-lg rounded-tl-none p-3 max-w-[80%]"><p class="text-gray-800">Hey! I'm ARIA. What's up? ✨</p></div></div>
+                        </div>
+                    </section>
+                    
+                    <!-- TASKS SECTION -->
+                    <section id="tasks" class="p-4 sm:p-6">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-6">Tasks</h2>
+                        <div class="mb-6">
+                            <div class="flex flex-col sm:flex-row gap-2 items-center">
+                                <input type="text" id="task-goal-input" placeholder="Enter a goal (e.g., Plan a birthday party)" class="w-full bg-gray-100 rounded-lg py-3 px-5 focus:outline-none focus:ring-2 focus:ring-violet-500 transition">
+                                <button id="generate-tasks-btn" class="w-full sm:w-auto bg-green-500 text-white font-semibold text-sm px-4 py-3 sm:py-2 rounded-lg hover:bg-green-600 transition disabled:bg-green-300 shrink-0">✨ Generate Tasks</button>
+                            </div>
+                        </div>
+                        <div class="space-y-4"><div><h3 class="text-lg font-semibold text-gray-900 px-4 pb-3">Today</h3><div id="today-tasks" class="space-y-2"><div class="task-item bg-white rounded-md border border-gray-200 hover:bg-gray-50 p-4"><div class="flex items-center gap-4"><div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600"><span class="material-symbols-outlined text-2xl">calendar_today</span></div><div class="flex-1"><p class="font-medium text-gray-900">Schedule meeting with Sarah</p><p class="text-sm text-gray-500">Due Today</p></div><input class="h-5 w-5 rounded border-2 border-gray-300 text-violet-600 focus:ring-violet-500 shrink-0" type="checkbox"/></div></div><div class="task-item bg-white rounded-md border border-gray-200 hover:bg-gray-50 p-4"><div class="flex items-center gap-4"><div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-green-100 text-green-600"><span class="material-symbols-outlined text-2xl">description</span></div><div class="flex-1"><p class="font-medium text-gray-900">Review project proposal</p><p class="text-sm text-gray-500">Due Today</p></div><input checked class="h-5 w-5 rounded border-2 border-gray-300 text-violet-600 focus:ring-violet-500 shrink-0" type="checkbox"/></div></div></div></div><div><h3 class="text-lg font-semibold text-gray-900 px-4 pb-3 pt-4">Upcoming</h3><div id="upcoming-tasks" class="space-y-2"><div class="task-item bg-white rounded-md border border-gray-200 hover:bg-gray-50 p-4"><div class="flex items-center gap-4"><div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-600"><span class="material-symbols-outlined text-2xl">slideshow</span></div><div class="flex-1"><p class="font-medium text-gray-900">Prepare presentation slides</p><p class="text-sm text-gray-500">Due Tomorrow</p></div><input class="h-5 w-5 rounded border-2 border-gray-300 text-violet-600 focus:ring-violet-500 shrink-0" type="checkbox"/></div></div></div></div></div>
+                    </section>
+
+                    <!-- NOTES SECTION -->
+                    <section id="notes" class="flex flex-col p-4 sm:p-6">
+                        <div class="flex items-center justify-between mb-4"><h2 class="text-2xl font-bold text-gray-800">Notes</h2><button class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md bg-violet-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-violet-700"><span class="material-symbols-outlined text-base">add_circle</span>New Note</button></div>
+                        <div class="flex-1 flex flex-col md:flex-row min-h-0 border border-gray-200 rounded-lg overflow-hidden"><div class="w-full md:w-1/3 border-r border-gray-200 overflow-y-auto"><div class="p-4 space-y-2"><div class="note-item cursor-pointer bg-violet-50 border-l-4 border-violet-500 p-4 rounded-r-lg"><h3 class="font-semibold text-gray-800 truncate">Project Phoenix Ideas</h3><p class="text-sm text-gray-500 truncate mt-1">Initial brainstorming...</p><span class="text-xs text-gray-400">Edited: 2 hours ago</span></div><div class="note-item cursor-pointer p-4 rounded-lg hover:bg-gray-50"><h3 class="font-semibold text-gray-800 truncate">Q3 Meeting Minutes</h3><p class="text-sm text-gray-500 truncate mt-1">Attendees: Alex, Brenda...</p><span class="text-xs text-gray-400">Edited: Yesterday</span></div></div></div><div class="flex-1 flex flex-col p-6 bg-gray-50/50"><div class="flex items-center justify-between pb-2 mb-4 border-b-2 border-transparent"><input type="text" placeholder="Note Title" id="note-title" class="text-2xl font-bold bg-transparent focus:outline-none focus:border-violet-500 transition flex-1" value="Project Phoenix Ideas"><div class="flex flex-wrap gap-2"><button id="summarize-note-btn" class="text-sm bg-blue-100 text-blue-700 px-3 py-1 rounded-md hover:bg-blue-200 transition">✨ Summarize</button><button id="continue-note-btn" class="text-sm bg-green-100 text-green-700 px-3 py-1 rounded-md hover:bg-green-200 transition">✨ Continue Writing</button></div></div><textarea id="note-content" class="flex-1 w-full bg-transparent text-gray-700 leading-relaxed resize-none focus:outline-none" placeholder="Start writing...">Initial brainstorming for the new marketing campaign includes a focus on social media engagement and influencer partnerships. We should also explore video content for platforms like TikTok and YouTube shorts to reach a younger audience. Key themes could be innovation, sustainability, and community.</textarea></div></div>
+                    </section>
+
+                    <!-- SETTINGS SECTION -->
+                    <section id="settings" class="space-y-8 p-4 sm:p-6">
+                        <h2 class="text-2xl font-bold text-gray-800">Settings</h2>
+                        <div class="space-y-6">
+                            <div><h3 class="text-lg font-semibold text-gray-900 mb-2">Account</h3><div class="bg-gray-50 rounded-lg p-4 space-y-2"><div class="flex items-center justify-between"><span class="text-gray-600">Name</span><span class="font-medium">User</span></div><div class="flex items-center justify-between"><span class="text-gray-600">Email</span><span class="font-medium">user@example.com</span></div></div></div>
+                            <div><h3 class="text-lg font-semibold text-gray-900 mb-2">Preferences</h3><div class="bg-gray-50 rounded-lg p-4 space-y-4"><div class="flex flex-col sm:flex-row items-start sm:items-center justify-between"><label for="sassy-slider" class="text-gray-600 mb-2 sm:mb-0">ARIA's Personality</label><div class="flex items-center gap-4 w-full sm:w-1/2"><span class="text-sm text-gray-500">Less Sassy</span><input id="sassy-slider" type="range" min="0" max="11" value="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-violet-600"><span class="text-sm text-gray-500">Sassy</span></div></div></div></div>
+                             <div><h3 class="text-lg font-semibold text-gray-900 mb-2">Integrations</h3><div class="bg-gray-50 rounded-lg p-4"><div class="flex items-center justify-between"><div class="flex items-center gap-3"><svg class="w-6 h-6" viewBox="0 0 24 24"><path fill="#4285F4" d="M21.5,12.5c0-0.17-0.01-0.34-0.03-0.5H12.2v2.7h5.2c-0.23,0.88-0.67,1.65-1.3,2.3l2.2,2.2C19.9,17.4,21.5,15.2,21.5,12.5z"></path><path fill="#34A853" d="M12.2,22c2.6,0,4.8-0.9,6.4-2.4l-2.2-2.2c-0.8,0.5-1.9,0.9-3.9,0.9c-3,0-5.6-2-6.5-4.7H2.3v2.3C4,20,7.8,22,12.2,22z"></path><path fill="#FBBC05" d="M5.7,14.3c-0.2-0.5-0.3-1.1-0.3-1.7s0.1-1.2,0.3-1.7V8.7H2.3c-0.7,1.4-1.1,3-1.1,4.7s0.4,3.3,1.1,4.7L5.7,14.3z"></path><path fill="#EA4335" d="M12.2,5.5c1.4,0,2.7,0.5,3.7,1.5l1.9-1.9C16.9,3.2,14.8,2,12.2,2C7.8,2,4,4,2.3,7.3l3.3,2.5C6.6,7.5,9.2,5.5,12.2,5.5z"></path></svg><span class="font-medium">Google</span></div><button class="bg-blue-500 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-blue-600 transition">Connect</button></div></div></div>
+                        </div>
+                    </section>
+                </div>
+                <!-- Message Input Form -->
+                <footer class="p-4 shrink-0 border-t border-gray-200">
+                    <form id="message-form" class="relative">
+                        <input type="text" id="message-input" placeholder="Ask ARIA anything..." class="w-full bg-gray-100 rounded-lg py-3 px-5 pr-28 focus:outline-none focus:ring-2 focus:ring-violet-500 transition">
+                        <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                            <button type="button" class="p-2 rounded-full hover:bg-gray-200 text-gray-500 transition"><span class="material-symbols-outlined">mic</span></button>
+                            <button id="send-btn" type="submit" class="p-2 bg-violet-600 text-white rounded-full hover:bg-violet-700 transition shadow">
+                                <span id="send-icon" class="material-symbols-outlined">send</span>
+                            </button>
+                        </div>
+                    </form>
+                </footer>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal for displaying AI responses -->
+    <div id="ai-modal" class="fixed inset-0 bg-black bg-opacity-50 z-30 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-6 relative">
+            <button id="close-modal-btn" class="absolute top-3 right-3 text-gray-400 hover:text-gray-600">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+            <h3 id="modal-title" class="text-xl font-bold mb-4">✨ ARIA Suggests</h3>
+            <div id="modal-content" class="text-gray-700 max-h-[60vh] overflow-y-auto"></div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- LiveKit Configuration ---
+            const LIVEKIT_URL = 'ws://localhost:7880'; // Default LiveKit server URL
+            const FLASK_SERVER_URL = 'http://localhost:8080';
+            let room = new livekit.Room();
+
+            // --- Element Selectors ---
+            const messageForm = document.getElementById('message-form');
+            const messageInput = document.getElementById('message-input');
+            const chatContainer = document.getElementById('chat-container');
+
+            // --- LiveKit Connection ---
+            async function connectToLiveKit() {
+                try {
+                    // In a real app, you'd fetch this from your server.
+                    // For this preview, we'll simulate a failure to connect gracefully.
+                    console.log('Attempting to connect to LiveKit... (This will be skipped in preview)');
+                    // const response = await fetch(`${FLASK_SERVER_URL}/token`);
+                    // const data = await response.json();
+                    // const token = data.token;
+                    // await room.connect(LIVEKIT_URL, token);
+                } catch (error) {
+                    console.error('Failed to connect to LiveKit (as expected in preview):', error);
+                    appendMessage("I'm having a little trouble connecting to my core services right now, but you can still explore the UI!", 'ai');
+                }
+            }
+
+            connectToLiveKit();
+
+            // --- Chat Functionality ---
+            messageForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const userInput = messageInput.value.trim();
+                if (!userInput) return;
+                appendMessage(userInput, 'user');
+                messageInput.value = '';
+                
+                // Since we are not connected, we simulate a response
+                setTimeout(() => {
+                    appendMessage("Thanks for your message! My chat features are currently for demonstration purposes.", 'ai');
+                }, 1000);
+            });
+
+            function appendMessage(text, sender) {
+                const messageEl = document.createElement('div');
+                if (sender === 'user') {
+                    messageEl.className = 'flex justify-end items-start gap-3';
+                    messageEl.innerHTML = `<div class="bg-violet-600 text-white rounded-lg rounded-br-none p-3 max-w-[80%]"><p class="break-words">${text}</p></div>`;
+                } else {
+                    messageEl.className = 'flex items-start gap-3';
+                    messageEl.innerHTML = `<div class="w-8 h-8 bg-violet-600 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0">A</div><div class="bg-gray-200 rounded-lg rounded-tl-none p-3 max-w-[80%]"><p class="text-gray-800">${text}</p></div>`;
+                }
+                chatContainer.appendChild(messageEl);
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
+
+            // --- Other UI & Navigation ---
+            const menuToggle = document.getElementById('menu-toggle');
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('overlay');
+            function toggleMenu() { sidebar.classList.toggle('-translate-x-full'); overlay.classList.toggle('hidden'); }
+            menuToggle.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); });
+            overlay.addEventListener('click', toggleMenu);
+
+            const navLinks = document.querySelectorAll('.nav-link');
+            function handleLinkClick(e) {
+                e.preventDefault();
+                const targetId = e.currentTarget.getAttribute('href');
+                const targetElement = document.querySelector(targetId);
+                if (targetElement) {
+                    document.getElementById('main-content').scrollTo({
+                        top: targetElement.offsetTop,
+                        behavior: 'smooth'
+                    });
+                }
+                if (window.innerWidth < 768) toggleMenu();
+            }
+            navLinks.forEach(link => link.addEventListener('click', handleLinkClick));
+            document.querySelectorAll('.quick-link, .widget-link').forEach(link => link.addEventListener('click', handleLinkClick));
+            
+            const mainContent = document.getElementById('main-content');
+            const sections = document.querySelectorAll('section');
+            function updateActiveLink() {
+                let currentSectionId = sections[0].id;
+                sections.forEach(section => {
+                    if (mainContent.scrollTop >= section.offsetTop - 100) {
+                        currentSectionId = section.id;
+                    }
+                });
+
+                navLinks.forEach(link => {
+                    link.classList.remove('bg-violet-600', 'text-white');
+                    link.classList.add('text-gray-600');
+                    if (link.getAttribute('href') === `#${currentSectionId}`) {
+                        link.classList.add('bg-violet-600', 'text-white');
+                        link.classList.remove('text-gray-600');
+                    }
+                });
+            }
+            mainContent.addEventListener('scroll', updateActiveLink);
+            updateActiveLink(); // Set initial state
+
+            document.getElementById('current-date').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+            const monthYearEl = document.getElementById('current-month-year');
+            const calendarGridEl = document.getElementById('calendar-grid');
+            const prevMonthBtn = document.getElementById('prev-month');
+            const nextMonthBtn = document.getElementById('next-month');
+            let currentDate = new Date(2025, 8, 15); // Set a fixed date for consistent preview
+
+            function renderCalendar() {
+                calendarGridEl.innerHTML = '';
+                const month = currentDate.getMonth();
+                const year = currentDate.getFullYear();
+                monthYearEl.textContent = `${currentDate.toLocaleString('default', { month: 'long' })} ${year}`;
+                const firstDay = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                
+                // Add empty divs for days before the first of the month
+                for (let i = 0; i < firstDay; i++) {
+                    calendarGridEl.innerHTML += `<div class="border border-gray-100"></div>`;
+                }
+
+                for (let i = 1; i <= daysInMonth; i++) {
+                    let classes = "p-2 text-sm border border-gray-100 flex flex-col items-center justify-center";
+                    let dayContent = `<span>${i}</span>`;
+                    
+                    if (i === 15 && month === 8 && year === 2025) { // September is month 8
+                        classes += " bg-violet-50 font-semibold text-violet-700";
+                        dayContent += `<div class="text-xs bg-violet-200 text-violet-800 rounded px-1 mt-1 w-full text-center truncate">Presentation</div>`;
+                    }
+                    if (i === 22 && month === 8 && year === 2025) {
+                        classes += " bg-blue-100 ring-2 ring-blue-500";
+                    }
+
+                    calendarGridEl.innerHTML += `<div class="${classes}">${dayContent}</div>`;
+                }
+            }
+            prevMonthBtn.addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() - 1); renderCalendar(); });
+            nextMonthBtn.addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() + 1); renderCalendar(); });
+            renderCalendar();
+        });
+    </script>
+</body>
+</html>
+
+
